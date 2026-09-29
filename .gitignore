@@ -1,0 +1,30 @@
+# Build outputs and generated WinUI artifacts
+**/bin/
+**/obj/
+**/dist/
+*.xbf
+*.pri
+*.pdb
+*.exe
+*.dll
+
+# OCR model weights and model dictionaries must never be committed
+*.onnx
+*.onnx_data
+*.onnx.data
+*.pdiparams
+*.pdmodel
+*.pdiparams.info
+models/**
+Assets/OcrModels/*.txt
+Assets/OcrModels/*.bin
+*.dict
+*_dict.txt
+
+# Local editor and OS files
+.vs/
+.idea/
+*.user
+*.suo
+Thumbs.db
+Desktop.ini

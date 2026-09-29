@@ -1,0 +1,12 @@
+Fluent Canvas third-party notices
+
+RapidOcrNet 4.2.0
+License: Apache License 2.0
+Source: https://github.com/BobLd/RapidOcrNet
+
+PP-OCRv5 mobile detector / recognizer and PP-LCNet mobile orientation classifier
+License: Apache License 2.0 (PaddleOCR/RapidOCR model release)
+Model configuration and source: https://github.com/RapidAI/RapidOCR/blob/main/python/rapidocr/default_models.yaml
+Model files are not included in this repository. See Assets/OcrModels/README.md.
+
+The recovered published application includes local model copies; these were not copied to this source repository.
