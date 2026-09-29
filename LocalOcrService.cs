@@ -45,7 +45,9 @@ public sealed class LocalOcrService : IDisposable
 			{
 				throw new InvalidDataException("OCR 输入图片过大；请先缩小图片或使用区域框选。最大长边 12000 像素、总像素 4000 万。");
 			}
-			return new LocalOcrResult((from block in (await _engine.DetectAsync(bitmap, _options, null, cancellationToken).ConfigureAwait(continueOnCapturedContext: false)).TextBlocks
+			RapidOcr engine = _engine ?? throw new InvalidOperationException("本地 OCR 引擎初始化失败。");
+			RapidOcrOptions options = _options ?? throw new InvalidOperationException("本地 OCR 配置初始化失败。");
+			return new LocalOcrResult((from block in (await engine.DetectAsync(bitmap, options, null, cancellationToken).ConfigureAwait(continueOnCapturedContext: false)).TextBlocks
 				where !string.IsNullOrWhiteSpace(block.Text)
 				select new LocalOcrLine(block.Text.Trim(), block.BoxScore, block.BoxPoints.Select((SKPointI point) => new LocalOcrPoint(point.X, point.Y)).ToArray())).ToArray());
 		}

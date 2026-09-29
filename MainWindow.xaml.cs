@@ -320,7 +320,7 @@ public sealed partial class MainWindow : Window
 		UpdateCaptionTheme();
 		try
 		{
-			Directory.CreateDirectory(System.IO.Path.GetDirectoryName(ThemePath));
+			Directory.CreateDirectory(System.IO.Path.GetDirectoryName(ThemePath)!);
 			File.WriteAllText(ThemePath, ThemePicker.SelectedIndex.ToString());
 		}
 		catch (IOException)
@@ -1273,10 +1273,11 @@ public sealed partial class MainWindow : Window
 		{
 			Rect valueOrDefault = region.GetValueOrDefault();
 			EnsureRegionVisual();
-			_regionFrame.Width = valueOrDefault.Width;
-			_regionFrame.Height = valueOrDefault.Height;
-			Canvas.SetLeft(_regionFrame, valueOrDefault.X);
-			Canvas.SetTop(_regionFrame, valueOrDefault.Y);
+			Rectangle regionFrame = _regionFrame!;
+			regionFrame.Width = valueOrDefault.Width;
+			regionFrame.Height = valueOrDefault.Height;
+			Canvas.SetLeft(regionFrame, valueOrDefault.X);
+			Canvas.SetTop(regionFrame, valueOrDefault.Y);
 		}
 	}
 
@@ -1674,7 +1675,7 @@ public sealed partial class MainWindow : Window
 	{
 		if (HasOcrSelection)
 		{
-			CopyOcrTextAsync(all: false);
+			CopyOcrText(all: false);
 			args.Handled = true;
 		}
 	}
@@ -1685,7 +1686,7 @@ public sealed partial class MainWindow : Window
 		{
 			return false;
 		}
-		CopyOcrTextAsync(all: false);
+		CopyOcrText(all: false);
 		e.Handled = true;
 		return true;
 	}
@@ -2299,19 +2300,18 @@ public sealed partial class MainWindow : Window
 		OcrStatusText.Text = "正在取消…";
 	}
 
-	private async void OcrCopySelectionButton_Click(object sender, RoutedEventArgs e)
+	private void OcrCopySelectionButton_Click(object sender, RoutedEventArgs e)
 	{
-		await CopyOcrTextAsync(all: false);
+		CopyOcrText(all: false);
 	}
 
-	private async void OcrCopyAllButton_Click(object sender, RoutedEventArgs e)
+	private void OcrCopyAllButton_Click(object sender, RoutedEventArgs e)
 	{
-		await CopyOcrTextAsync(all: true);
+		CopyOcrText(all: true);
 	}
 
-	private async Task CopyOcrTextAsync(bool all)
+	private void CopyOcrText(bool all)
 	{
-		await Task.CompletedTask;
 		string selectedOcrText = GetSelectedOcrText();
 		string selectedText = OcrResultTextBox.SelectedText;
 		string text = (all ? OcrResultTextBox.Text : ((!string.IsNullOrEmpty(selectedText)) ? selectedText : selectedOcrText));
@@ -2465,10 +2465,10 @@ public sealed partial class MainWindow : Window
 		}.ShowAsync();
 	}
 
-	private void PasteAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+	private async void PasteAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
 	{
 		args.Handled = true;
-		PasteImageAsync();
+		await PasteImageAsync();
 	}
 
 	private void UndoAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
@@ -2483,10 +2483,10 @@ public sealed partial class MainWindow : Window
 		Redo();
 	}
 
-	private void SaveAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+	private async void SaveAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
 	{
 		args.Handled = true;
-		SaveImageAsync();
+		await SaveImageAsync();
 	}
 
 	private void InitializePicker(object picker)
