@@ -20,7 +20,17 @@ OCR model weights are deliberately not included in this repository. The app buil
 
 - Image processing and OCR run locally. OCR runs on demand on CPU.
 - The translation entry remains a placeholder.
-- The multi-image composition workflow has not been implemented in this source-recovery pass.
-- This reconstruction was build-verified. GUI interaction has not been re-accepted after source recovery.
+- 多图片：打开对话框支持多选，也可连续粘贴或拖入多张图片。每张图片拥有独立标签、标注、撤销/重做、缩放和 OCR 结果。
+- 多窗口：顶部“…”菜单可新建独立窗口，或将当前图及标注合并成副本在新窗口打开。副本不携带原窗口的对象级历史。
+- 拼接：打开至少两张图片 → 顶部“拼接图片” → 勾选、排序 → 选择纵向/横向/网格、间距、背景 → 生成预览 → 创建新文档 → 导出。原文档不会被修改。
+- “添加图片图层”可将图片放进当前画布，使用对象选择移动、缩放、删除及撤销。
+- 未导出的编辑以标签圆点标记；关闭标签或窗口会确认是否丢弃。此版本不自动保存工程，导出是合并后的图片。
+- 工作区最多 32 张图片；单张不超过 8000 万像素，工作区底图总像素不超过 1.2 亿。拼接输出最大长边 20000 像素、总像素 8000 万。大图仍会占用较多内存。
+
+## Verification
+
+`tools/StitchSmoke` covers layout, aspect ratio, order, transparency and input/output limits. Run `dotnet run --project tools/StitchSmoke -c Release`.
+
+The packaged app also supports a hidden native state check: `FluentCanvas.exe --workspace-smoke <absolute-report-path>`. It checks tab/window state isolation, undo/redo, crop undo, OCR overlay restoration, image-layer deletion order and invalid imports. It does not activate a visible window. These checks do not replace manual visual acceptance of drag gestures, rendering/export at different Windows DPI levels or the stitching dialog.
 
 See `THIRD-PARTY-NOTICES.txt` for dependency/model attribution.

@@ -1,0 +1,162 @@
+using FluentCanvas;
+using SkiaSharp;
+using System.Buffers.Binary;
+
+var checks = new List<string>(); // Results are printed after each smoke run.
+
+var red = MakePng(3, 2, SKColors.Red);
+var green = MakePng(2, 3, SKColors.Green);
+var blue = MakePng(1, 1, SKColors.Blue);
+var redOriginal = red.ToArray();
+
+using (var horizontal = Decode(StitchComposer.Compose(
+           [new StitchInput("red", red), new StitchInput("green", green)],
+           StitchLayout.Horizontal, gap: 1, columns: 1, matchSize: false, backgroundArgb: 0xFF0000FF)))
+{
+    Equal((6, 3), (horizontal.Width, horizontal.Height), "horizontal dimensions");
+    Color(horizontal, 0, 0, SKColors.Red, "horizontal first image order");
+    Color(horizontal, 3, 1, SKColors.Blue, "horizontal gap background");
+    Color(horizontal, 4, 2, SKColors.Green, "horizontal second image order");
+}
+checks.Add("horizontal size, order, and gap color");
+
+using (var vertical = Decode(StitchComposer.Compose(
+           [new StitchInput("red", MakePng(2, 2, SKColors.Red)), new StitchInput("green", MakePng(1, 1, SKColors.Green))],
+           StitchLayout.Vertical, gap: 1, columns: 1, matchSize: true)))
+{
+    Equal((2, 5), (vertical.Width, vertical.Height), "vertical matched dimensions");
+    Color(vertical, 0, 0, SKColors.Red, "vertical first image order");
+    Color(vertical, 0, 2, SKColors.White, "vertical gap background");
+    Color(vertical, 0, 3, SKColors.Green, "vertical proportional enlargement");
+    Color(vertical, 1, 4, SKColors.Green, "vertical enlargement extent");
+}
+checks.Add("vertical match-size scaling and order");
+
+using (var horizontalMatched = Decode(StitchComposer.Compose(
+           [new StitchInput("red", MakePng(2, 2, SKColors.Red)), new StitchInput("green", MakePng(1, 1, SKColors.Green))],
+           StitchLayout.Horizontal, gap: 0, columns: 1, matchSize: true)))
+{
+    Equal((4, 2), (horizontalMatched.Width, horizontalMatched.Height), "horizontal matched dimensions");
+    Color(horizontalMatched, 3, 1, SKColors.Green, "horizontal proportional enlargement");
+}
+checks.Add("horizontal match-size scaling");
+
+using (var grid = Decode(StitchComposer.Compose(
+           [new StitchInput("wide", MakePng(4, 2, SKColors.Red)), new StitchInput("tall", MakePng(2, 4, SKColors.Green)), new StitchInput("small", blue)],
+           StitchLayout.Grid, gap: 2, columns: 2, matchSize: false)))
+{
+    Equal((10, 10), (grid.Width, grid.Height), "grid dimensions");
+    Color(grid, 0, 1, SKColors.Red, "grid first cell contain");
+    Color(grid, 0, 0, SKColors.White, "grid first cell vertical centering");
+    Color(grid, 7, 0, SKColors.Green, "grid second cell contain and order");
+    Color(grid, 6, 0, SKColors.White, "grid second cell horizontal centering");
+    Color(grid, 1, 7, SKColors.Blue, "grid third cell row-major order and centering");
+}
+checks.Add("grid cell sizing, contain, centering, and row-major order");
+
+using (var transparentGap = Decode(StitchComposer.Compose(
+           [new StitchInput("red", MakePng(1, 1, SKColors.Red)), new StitchInput("green", MakePng(1, 1, SKColors.Green))],
+           StitchLayout.Horizontal, gap: 1, columns: 1, matchSize: false, backgroundArgb: 0x00112233)))
+{
+    Equal((3, 1), (transparentGap.Width, transparentGap.Height), "transparent gap dimensions");
+    Color(transparentGap, 0, 0, SKColors.Red, "transparent gap first image");
+    Equal((byte)0, transparentGap.GetPixel(1, 0).Alpha, "transparent background alpha");
+    Color(transparentGap, 2, 0, SKColors.Green, "transparent gap second image");
+}
+checks.Add("transparent RGBA background is preserved");
+
+Equal(true, red.SequenceEqual(redOriginal), "input byte preservation");
+checks.Add("input PNG bytes remain unchanged");
+
+ThrowsMessageContains<ArgumentNullException>(() => StitchComposer.Compose(null!, StitchLayout.Vertical, 0, 1, false), "输入列表不能为空", "null inputs and Chinese exception message");
+ThrowsMessageContains<ArgumentException>(() => StitchComposer.Compose([], StitchLayout.Vertical, 0, 1, false), "至少需要", "empty inputs and Chinese exception message");
+Throws<ArgumentOutOfRangeException>(() => StitchComposer.Compose(Enumerable.Repeat(new StitchInput("x", red), 33).ToArray(), StitchLayout.Vertical, 0, 1, false), "input count limit");
+Throws<ArgumentOutOfRangeException>(() => StitchComposer.Compose([new StitchInput("large", MakePng(20_001, 1, SKColors.Red))], StitchLayout.Vertical, 0, 1, false), "maximum output dimension");
+Throws<ArgumentOutOfRangeException>(() => StitchComposer.Compose([new StitchInput("red", red)], StitchLayout.Vertical, 201, 1, false), "gap range");
+ThrowsMessageContains<ArgumentOutOfRangeException>(
+    () => StitchComposer.Compose([new StitchInput("red", red), new StitchInput("green", green)], StitchLayout.Grid, 0, 3, false),
+    "网格列数", "grid columns cannot exceed input count");
+ThrowsMessageContains<ArgumentOutOfRangeException>(
+    () => StitchComposer.Compose([new StitchInput("large", PngWithDimensions(blue, 10_000, 8_001))], StitchLayout.Vertical, 0, 1, false),
+    "不能超过", "single input pixel limit before decode");
+ThrowsMessageContains<ArgumentOutOfRangeException>(
+    () => StitchComposer.Compose(
+        [new StitchInput("first", PngWithDimensions(blue, 8_000, 8_000)), new StitchInput("second", PngWithDimensions(green, 8_000, 8_000))],
+        StitchLayout.Vertical, 0, 1, false),
+    "所有输入图片", "cumulative input pixel limit before decode");
+checks.Add("empty input, explicit grid column bound, input pixel budgets, and configured limits fail clearly");
+
+Console.WriteLine($"PASS: {checks.Count} stitch smoke checks");
+foreach (var check in checks)
+    Console.WriteLine($"  - {check}");
+
+static byte[] MakePng(int width, int height, SKColor color)
+{
+    using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+    bitmap.Erase(color);
+    using var image = SKImage.FromBitmap(bitmap);
+    using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+    return data.ToArray();
+}
+
+static byte[] PngWithDimensions(byte[] source, int width, int height)
+{
+    var png = source.ToArray();
+    BinaryPrimitives.WriteUInt32BigEndian(png.AsSpan(16, 4), (uint)width);
+    BinaryPrimitives.WriteUInt32BigEndian(png.AsSpan(20, 4), (uint)height);
+    BinaryPrimitives.WriteUInt32BigEndian(png.AsSpan(29, 4), PngCrc32(png.AsSpan(12, 17)));
+    return png;
+}
+
+static uint PngCrc32(ReadOnlySpan<byte> bytes)
+{
+    var crc = 0xFFFFFFFFu;
+    foreach (var value in bytes)
+    {
+        crc ^= value;
+        for (var bit = 0; bit < 8; bit++)
+            crc = (crc >> 1) ^ ((crc & 1) == 0 ? 0u : 0xEDB88320u);
+    }
+    return ~crc;
+}
+
+static SKBitmap Decode(byte[] bytes) => SKBitmap.Decode(bytes) ?? throw new InvalidOperationException("Smoke output was not a decodable PNG.");
+
+static void Color(SKBitmap bitmap, int x, int y, SKColor expected, string label)
+{
+    var actual = bitmap.GetPixel(x, y);
+    if (actual != expected)
+        throw new InvalidOperationException($"{label}: expected {expected}, got {actual} at ({x},{y}).");
+}
+
+static void Equal<T>(T expected, T actual, string label)
+{
+    if (!EqualityComparer<T>.Default.Equals(expected, actual))
+        throw new InvalidOperationException($"{label}: expected {expected}, got {actual}.");
+}
+
+static void Throws<TException>(Action action, string label) where TException : Exception
+{
+    try
+    {
+        action();
+    }
+    catch (TException)
+    {
+        return;
+    }
+    throw new InvalidOperationException($"{label}: expected {typeof(TException).Name}.");
+}
+
+static void ThrowsMessageContains<TException>(Action action, string expectedMessage, string label) where TException : Exception
+{
+    try
+    {
+        action();
+    }
+    catch (TException exception) when (exception.Message.Contains(expectedMessage, StringComparison.Ordinal))
+    {
+        return;
+    }
+    throw new InvalidOperationException($"{label}: expected {typeof(TException).Name} containing '{expectedMessage}'.");
+}

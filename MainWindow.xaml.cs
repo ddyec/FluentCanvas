@@ -514,6 +514,7 @@ public sealed partial class MainWindow : Window
 	{
 		_undo.Push(command);
 		_redo.Clear();
+        MarkDocumentDirty();
 	}
 
 	private void Undo_Click(object sender, RoutedEventArgs e)
@@ -528,21 +529,25 @@ public sealed partial class MainWindow : Window
 
 	private void Undo()
 	{
+		if (_workspaceBusy || _modalOpen) return;
 		if (_undo.Count != 0)
 		{
 			IEditCommand editCommand = _undo.Pop();
 			editCommand.Undo();
 			_redo.Push(editCommand);
+            MarkDocumentDirty();
 		}
 	}
 
 	private void Redo()
 	{
+		if (_workspaceBusy || _modalOpen) return;
 		if (_redo.Count != 0)
 		{
 			IEditCommand editCommand = _redo.Pop();
 			editCommand.Redo();
 			_undo.Push(editCommand);
+            MarkDocumentDirty();
 		}
 	}
 
@@ -786,7 +791,9 @@ public sealed partial class MainWindow : Window
 				Rect? region = _region;
 				if (!region.HasValue)
 				{
-					await ReplaceMosaicPreviewAsync(_startPoint, point);
+					SetWorkspaceBusy(true);
+					try { await ReplaceMosaicPreviewAsync(_startPoint, point); }
+					finally { SetWorkspaceBusy(false); }
 				}
 			}
 		}
@@ -965,6 +972,7 @@ public sealed partial class MainWindow : Window
 		Canvas.SetLeft(editor, point.X);
 		Canvas.SetTop(editor, point.Y);
 		AnnotationCanvas.Children.Add(editor);
+        editor.TextChanged += (_, _) => MarkDocumentDirty();
 		Commit(new AddElementsCommand(this, new[] { editor }));
 		SelectElements(new[] { editor });
 		editor.SelectAll();
@@ -1315,6 +1323,7 @@ public sealed partial class MainWindow : Window
 
 	private void HandleKey(KeyRoutedEventArgs e)
 	{
+		if (_workspaceBusy || _modalOpen) return;
 		if (e.OriginalSource is TextBox || TryCopyOcrSelectionFromKey(e))
 		{
 			return;
@@ -1363,12 +1372,13 @@ public sealed partial class MainWindow : Window
 		if (_selectedElements.Count != 0)
 		{
 			UIElement[] array = _selectedElements.ToArray();
+			var deleteCommand = new DeleteElementsCommand(this, array);
 			UIElement[] array2 = array;
 			foreach (UIElement item in array2)
 			{
 				AnnotationCanvas.Children.Remove(item);
 			}
-			Commit(new DeleteElementsCommand(this, array));
+			Commit(deleteCommand);
 			ClearSelection();
 		}
 	}
@@ -1409,18 +1419,27 @@ public sealed partial class MainWindow : Window
 
 	private async void CopyRegion_Click(object sender, RoutedEventArgs e)
 	{
-		await CopyRegionAsync();
+		await RunRegionOperationAsync(CopyRegionAsync);
 	}
 
 	private async void SaveRegion_Click(object sender, RoutedEventArgs e)
 	{
-		await SaveRegionAsync();
+		await RunRegionOperationAsync(SaveRegionAsync);
 	}
 
 	private async void CropRegion_Click(object sender, RoutedEventArgs e)
 	{
-		await CropRegionAsync();
+		await RunRegionOperationAsync(CropRegionAsync);
 	}
+
+    private async Task RunRegionOperationAsync(Func<Task> operation)
+    {
+        if (_workspaceBusy) return;
+        SetWorkspaceBusy(true);
+        try { await operation(); }
+        catch (Exception ex) { ShowMessage("区域操作失败", ex.Message, InfoBarSeverity.Error); }
+        finally { SetWorkspaceBusy(false); }
+    }
 
 	private async Task<(byte[] Bytes, int Width, int Height)?> GetRegionPixelsAsync()
 	{
@@ -1808,6 +1827,7 @@ public sealed partial class MainWindow : Window
 	public MainWindow()
 	{
 		InitializeComponent();
+        InitializeWorkspace();
 		ToolTipService.SetToolTip(ZoomSlider, ZoomPercentageFormatter.Format(ZoomSlider.Value));
 		CanvasScroller.PointerWheelChanged += CanvasScroller_PointerWheelChanged;
 		base.ExtendsContentIntoTitleBar = true;
@@ -1831,8 +1851,9 @@ public sealed partial class MainWindow : Window
 		};
 		base.Closed += delegate
 		{
+			_ocrGeneration++;
 			_ocrCancellation?.Cancel();
-			_ocrService?.Dispose();
+			if (_ocrService is { } service) _ = Task.Run(service.Dispose);
 		};
 		RestoreTheme();
 		UpdateCaptionTheme();
@@ -1850,6 +1871,7 @@ public sealed partial class MainWindow : Window
 
 	private async void OpenImage_Click(object sender, RoutedEventArgs e)
 	{
+        if (_workspaceBusy) return;
 		_ = 1;
 		try
 		{
@@ -1864,11 +1886,8 @@ public sealed partial class MainWindow : Window
 				fileOpenPicker.FileTypeFilter.Add(item);
 			}
 			InitializePicker(fileOpenPicker);
-			StorageFile storageFile = await fileOpenPicker.PickSingleFileAsync();
-			if ((object)storageFile != null)
-			{
-				await LoadStorageFileAsync(storageFile);
-			}
+            var files = await fileOpenPicker.PickMultipleFilesAsync();
+            await ImportFilesAsync(files);
 		}
 		catch (Exception ex)
 		{
@@ -1883,6 +1902,7 @@ public sealed partial class MainWindow : Window
 
 	private async Task PasteImageAsync()
 	{
+        if (_workspaceBusy) return;
 		_ = 4;
 		try
 		{
@@ -1891,16 +1911,18 @@ public sealed partial class MainWindow : Window
 			{
 				using (IRandomAccessStreamWithContentType stream = await (await content.GetBitmapAsync()).OpenReadAsync())
 				{
-					await LoadStreamAsync(stream, "剪贴板图片");
+                    SetWorkspaceBusy(true);
+                    try { await LoadStreamAsync(stream, "剪贴板图片"); }
+                    finally { SetWorkspaceBusy(false); }
 					return;
 				}
 			}
 			if (content.Contains(StandardDataFormats.StorageItems))
 			{
-				StorageFile storageFile = (await content.GetStorageItemsAsync()).OfType<StorageFile>().FirstOrDefault(IsSupportedImage);
-				if ((object)storageFile != null)
+                var files = (await content.GetStorageItemsAsync()).OfType<StorageFile>().Where(IsSupportedImage).ToArray();
+                if (files.Length > 0)
 				{
-					await LoadStorageFileAsync(storageFile);
+                    await ImportFilesAsync(files);
 					return;
 				}
 			}
@@ -1936,20 +1958,26 @@ public sealed partial class MainWindow : Window
 
 	private async Task LoadStreamAsync(IRandomAccessStream stream, string name)
 	{
+        if (_documents.Count >= 32) throw new InvalidOperationException("每个窗口最多打开 32 张图片；请先关闭部分标签或使用新窗口。");
+        stream.Seek(0);
+        var decoder = await BitmapDecoder.CreateAsync(stream);
+        if (decoder.PixelWidth < 1 || decoder.PixelHeight < 1 || (long)decoder.PixelWidth * decoder.PixelHeight > 80000000)
+            throw new InvalidDataException("图片尺寸无效或超过 8000 万像素。");
+        if (_documents.Sum(document => document.Width * document.Height) + (double)decoder.PixelWidth * decoder.PixelHeight > 120000000)
+            throw new InvalidDataException("窗口内图片总像素超过 1.2 亿；请关闭部分图片后再导入。");
+        stream.Seek(0);
+        var loadedBitmap = new BitmapImage();
+        await loadedBitmap.SetSourceAsync(stream);
+        SaveActiveDocument();
 		_ocrGeneration++;
 		_ocrCancellation?.Cancel();
-		stream.Seek(0uL);
-		BitmapDecoder bitmapDecoder = await BitmapDecoder.CreateAsync(stream);
-		_imageWidth = bitmapDecoder.PixelWidth;
-		_imageHeight = bitmapDecoder.PixelHeight;
+        _imageWidth = decoder.PixelWidth;
+        _imageHeight = decoder.PixelHeight;
 		if (_imageWidth < 1.0 || _imageHeight < 1.0)
 		{
 			throw new InvalidDataException("图片尺寸无效。");
 		}
-		stream.Seek(0uL);
-		BitmapImage bitmap = new BitmapImage();
-		await bitmap.SetSourceAsync(stream);
-		SourceImage.Source = bitmap;
+        SourceImage.Source = loadedBitmap;
 		EditorSurface.Width = _imageWidth;
 		EditorSurface.Height = _imageHeight;
 		AnnotationCanvas.Width = _imageWidth;
@@ -1957,17 +1985,25 @@ public sealed partial class MainWindow : Window
 		SelectionOverlayCanvas.Width = _imageWidth;
 		SelectionOverlayCanvas.Height = _imageHeight;
 		_documentName = name;
+        _activeDocument = new ImageDocument { Name = name, Source = loadedBitmap, Width = _imageWidth, Height = _imageHeight };
+        _documents.Add(_activeDocument);
 		AnnotationCanvas.Children.Clear();
 		_undo.Clear();
 		_redo.Clear();
 		ClearOcrOverlay();
 		OcrStatusText.Text = "未运行";
+        OcrProgressBar.Visibility = Visibility.Collapsed;
+        OcrWholeButton.IsEnabled = true;
+        OcrRegionButton.IsEnabled = false;
+        OcrCancelButton.IsEnabled = false;
 		ResetInteractionState();
 		SurfaceHost.Visibility = Visibility.Visible;
 		EmptyState.Visibility = Visibility.Collapsed;
 		ImageInfoText.Text = $"{_imageWidth:0} × {_imageHeight:0}";
 		CloseSettingsView();
 		await FitToWindowAsync();
+        SaveActiveDocument();
+        AddDocumentTab(_activeDocument);
 	}
 
 	private void ToolButton_Click(object sender, RoutedEventArgs e)
@@ -2000,10 +2036,8 @@ public sealed partial class MainWindow : Window
 	private void ActivateTool(EditorTool parsed)
 	{
 		MoveFocusToStableSurface();
-		if (parsed != EditorTool.Ocr)
-		{
-			ClearOcrOverlay();
-		}
+        OcrTextOverlayCanvas.Visibility = parsed == EditorTool.Ocr && _ocrLines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        OcrTextOverlayCanvas.IsHitTestVisible = parsed == EditorTool.Ocr && _ocrLines.Count > 0;
 		CloseSettingsView();
 		_tool = parsed;
 		foreach (ToggleButton button in _toolButtons)
@@ -2138,12 +2172,14 @@ public sealed partial class MainWindow : Window
 
 	private async Task SaveImageAsync()
 	{
+        if (_workspaceBusy) return;
 		if (!HasImage)
 		{
 			ShowMessage("没有可导出的图片", "请先打开或粘贴一张图片。", InfoBarSeverity.Warning);
 			return;
 		}
-		try
+        SetWorkspaceBusy(true);
+        try
 		{
 			ClearTextEditorFocus();
 			FileSavePicker fileSavePicker = new FileSavePicker
@@ -2175,6 +2211,7 @@ public sealed partial class MainWindow : Window
 				Guid id = guid;
 				using IRandomAccessStream stream = await file.OpenAsync(FileAccessMode.ReadWrite);
 				await RenderToStreamAsync(stream, id);
+                if (_activeDocument is not null) { _activeDocument.Dirty = false; RefreshTabHeaders(); }
 				ShowMessage("导出完成", file.Path, InfoBarSeverity.Success);
 			}
 		}
@@ -2182,16 +2219,19 @@ public sealed partial class MainWindow : Window
 		{
 			ShowMessage("导出失败", ex.Message, InfoBarSeverity.Error);
 		}
+        finally { SetWorkspaceBusy(false); }
 	}
 
 	private async void CopyResult_Click(object sender, RoutedEventArgs e)
 	{
+        if (_workspaceBusy) return;
 		if (!HasImage)
 		{
 			ShowMessage("没有可复制的图片", "请先打开或粘贴一张图片。", InfoBarSeverity.Warning);
 			return;
 		}
-		try
+        SetWorkspaceBusy(true);
+        try
 		{
 			ClearTextEditorFocus();
 			using InMemoryRandomAccessStream stream = new InMemoryRandomAccessStream();
@@ -2206,6 +2246,7 @@ public sealed partial class MainWindow : Window
 		{
 			ShowMessage("复制失败", ex.Message, InfoBarSeverity.Error);
 		}
+        finally { SetWorkspaceBusy(false); }
 	}
 
 	private async Task RenderToStreamAsync(IRandomAccessStream stream, Guid encoderId)
@@ -2337,6 +2378,7 @@ public sealed partial class MainWindow : Window
 
 	private async Task StartOcrAsync(bool regionOnly)
 	{
+        if (_workspaceBusy) return;
 		if (!HasImage)
 		{
 			ShowMessage("没有可识别的图片", "请先打开或粘贴一张图片。", InfoBarSeverity.Warning);
@@ -2367,7 +2409,10 @@ public sealed partial class MainWindow : Window
 		OcrStatusText.Text = (regionOnly ? "正在准备选区…" : "正在准备整图…");
 		try
 		{
-			(byte[] Bytes, int Width, int Height, int OffsetX, int OffsetY) capture = await CaptureOcrPngAsync(regionOnly);
+            SetWorkspaceBusy(true);
+            (byte[] Bytes, int Width, int Height, int OffsetX, int OffsetY) capture;
+            try { capture = await CaptureOcrPngAsync(regionOnly); }
+            finally { SetWorkspaceBusy(false); }
 			cancellation.Token.ThrowIfCancellationRequested();
 			OcrStatusText.Text = "正在识别（CPU）…";
 			if (_ocrService == null)
@@ -2389,7 +2434,7 @@ public sealed partial class MainWindow : Window
 		}
 		catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
 		{
-			OcrStatusText.Text = "已取消";
+            if (generation == _ocrGeneration) OcrStatusText.Text = "已取消";
 		}
 		catch (Exception ex2)
 		{
@@ -2456,13 +2501,16 @@ public sealed partial class MainWindow : Window
 
 	private async void About_Click(object sender, RoutedEventArgs e)
 	{
-		await new ContentDialog
+		if (_modalOpen || _workspaceBusy) return;
+		_modalOpen = true;
+		try { await new ContentDialog
 		{
 			XamlRoot = base.Content.XamlRoot,
 			Title = "Fluent Canvas",
-			Content = "WorkbenchAligned-DirectFix-20260920\n独立的 WinUI 3 本地图像编辑器。图片在本地处理，不上传；OCR 结果会同时显示在右侧并可在原图位置选择复制。",
+			Content = "WorkbenchMultiImage-20260930\n独立的 WinUI 3 本地图像编辑器。支持多图片标签、多窗口与横向、纵向、网格拼接。图片与 OCR 在本地处理，不上传。",
 			CloseButtonText = "关闭"
-		}.ShowAsync();
+		}.ShowAsync(); }
+		finally { _modalOpen = false; }
 	}
 
 	private async void PasteAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)

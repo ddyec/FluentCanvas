@@ -38,6 +38,7 @@ public sealed class LocalOcrService : IDisposable
 		await _runGate.WaitAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
 		try
 		{
+			ObjectDisposedException.ThrowIf(_disposed, this);
 			EnsureInitialized();
 			using SKData data = SKData.CreateCopy(pngBytes);
 			using SKBitmap bitmap = SKBitmap.Decode(data) ?? throw new InvalidDataException("OCR 无法解码输入图片。");
@@ -97,11 +98,14 @@ public sealed class LocalOcrService : IDisposable
 
 	public void Dispose()
 	{
-		if (!_disposed)
+		_runGate.Wait();
+		try
 		{
+			if (_disposed) return;
 			_disposed = true;
 			_engine?.Dispose();
-			_runGate.Dispose();
+			_engine = null;
 		}
+		finally { _runGate.Release(); }
 	}
 }
