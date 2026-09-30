@@ -29,6 +29,10 @@ OCR model weights are deliberately not included in this repository. The app buil
 
 ## Verification
 
+The executable explicitly embeds `app.manifest` with Per-Monitor V2 DPI awareness (matching the WinUI Gallery declaration). `FluentCanvas.exe --display-smoke <absolute-report-path>` runs an offscreen, nonactivated native window, reports real window DPI / XAML rasterization scale, validates all sidebar icons, and renders light/dark snapshots. The diagnostic temporarily supplies an opaque background only for its snapshots because RenderTargetBitmap excludes the Mica system backplate. No system display settings are changed.
+
+On the local 150% display, the pre-fix process reported DPI Unaware / 96 DPI / XAML scale 1; the corrected build reports Per-Monitor V2 / 144 DPI / scale 1.5. All sidebar icons use Microsoft Fluent System Icons Regular 20 vector artboards (30 physical pixels at 150%), rather than mixed font glyphs and hand-built paths. See THIRD-PARTY-NOTICES.txt.
+
 `tools/StitchSmoke` covers layout, aspect ratio, order, transparency and input/output limits. Run `dotnet run --project tools/StitchSmoke -c Release`.
 
 The packaged app also supports a hidden native state check: `FluentCanvas.exe --workspace-smoke <absolute-report-path>`. It checks tab/window state isolation, undo/redo, crop undo, OCR overlay restoration, image-layer deletion order and invalid imports. It does not activate a visible window. These checks do not replace manual visual acceptance of drag gestures, rendering/export at different Windows DPI levels or the stitching dialog.

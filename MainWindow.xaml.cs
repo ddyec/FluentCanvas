@@ -2507,7 +2507,7 @@ public sealed partial class MainWindow : Window
 		{
 			XamlRoot = base.Content.XamlRoot,
 			Title = "Fluent Canvas",
-			Content = "WorkbenchMultiImage-20260930\n独立的 WinUI 3 本地图像编辑器。支持多图片标签、多窗口与横向、纵向、网格拼接。图片与 OCR 在本地处理，不上传。",
+			Content = "WorkbenchMultiImage-DpiFix-20260930\n独立的 WinUI 3 本地图像编辑器。支持多图片标签、多窗口与拼接；Per-Monitor V2 DPI 感知与统一 Fluent 矢量图标。图片与 OCR 在本地处理，不上传。",
 			CloseButtonText = "关闭"
 		}.ShowAsync(); }
 		finally { _modalOpen = false; }

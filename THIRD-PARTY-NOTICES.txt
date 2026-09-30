@@ -1,5 +1,9 @@
 Fluent Canvas third-party notices
 
+Microsoft Fluent System Icons: Regular 20 vector paths, MIT License.
+Pinned source: https://github.com/microsoft/fluentui-system-icons/tree/a563cf9166f4f91aa617557ed272612b7f0a2f72
+Full license: Assets/FluentIcons-LICENSE.txt. Original 20x20 artboards preserved.
+
 RapidOcrNet 4.2.0
 License: Apache License 2.0
 Source: https://github.com/BobLd/RapidOcrNet

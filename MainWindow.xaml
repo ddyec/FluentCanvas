@@ -75,87 +75,87 @@
                     </Grid.RowDefinitions>
                     <Grid x:Name="ToolRailHeaderRow" ColumnDefinitions="56,*">
                         <Button x:Name="ToolRailToggle" ToolTipService.ToolTip="折叠工具栏" HorizontalAlignment="Center" VerticalAlignment="Center" Width="40" Height="36" Click="ToolRailToggle_Click" AutomationProperties.Name="折叠工具栏">
-                            <FontIcon Glyph="" />
+                            <local:ToolIcon xmlns:local="using:FluentCanvas" Kind="Navigation" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                         </Button>
                         <TextBlock x:Name="ToolRailTitle" Grid.Column="1" Text="图像工作台" FontSize="15" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" Margin="8,0,12,0" />
                     </Grid>
                     <ScrollViewer x:Name="ToolRailScroller" Grid.Row="1" VerticalScrollBarVisibility="Auto">
                         <StackPanel Padding="0,4,0,12">
-                            <ToggleButton x:Name="PanTool" Tag="Pan" IsChecked="True" Style="{StaticResource ToolButtonStyle}" Click="ToolButton_Click" ToolTipService.ToolTip="Pan：拖动画布漫游" AutomationProperties.Name="Pan，拖动画布漫游">
+                            <ToggleButton x:Name="PanTool" Tag="Pan" IsChecked="True" Style="{StaticResource ToolButtonStyle}" Click="ToolButton_Click" ToolTipService.ToolTip="抓手：拖动画布漫游" AutomationProperties.Name="抓手，拖动画布漫游">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <FontIcon Glyph="" />
-                                    <TextBlock x:Name="PanToolLabel" Text="Pan" />
+                                    <local:ToolIcon xmlns:local="using:FluentCanvas" Kind="Pan" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
+                                    <TextBlock x:Name="PanToolLabel" Text="抓手" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="ObjectSelectTool" Tag="ObjectSelect" Style="{StaticResource ToolButtonStyle}" Click="ToolButton_Click" ToolTipService.ToolTip="对象选择：选择、移动和缩放标注" AutomationProperties.Name="对象选择">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <FontIcon Glyph="" />
+                                    <local:ToolIcon xmlns:local="using:FluentCanvas" Kind="ObjectSelect" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                     <TextBlock x:Name="ObjectSelectToolLabel" Text="对象选择" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="RegionSelectTool" Tag="RegionSelect" Style="{StaticResource ToolButtonStyle}" Click="ToolButton_Click" ToolTipService.ToolTip="区域框选：选择图片像素区域" AutomationProperties.Name="区域框选">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <FontIcon Glyph="" />
+                                    <local:ToolIcon xmlns:local="using:FluentCanvas" Kind="RegionSelect" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                     <TextBlock x:Name="RegionSelectToolLabel" Text="区域框选" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="CropTool" Tag="Crop" Style="{StaticResource ToolButtonStyle}" Click="ToolButton_Click" ToolTipService.ToolTip="裁剪：应用区域框选" AutomationProperties.Name="裁剪">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <FontIcon Glyph="" />
+                                    <local:ToolIcon xmlns:local="using:FluentCanvas" Kind="Crop" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                     <TextBlock x:Name="CropToolLabel" Text="裁剪" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="RectangleTool" Tag="Rectangle" Style="{StaticResource ToolButtonStyle}" Click="ToolButton_Click" ToolTipService.ToolTip="矩形" AutomationProperties.Name="矩形">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <PathIcon Width="20" Height="18" Data="M1,1 L19,1 19,17 1,17 Z M3,3 L3,15 17,15 17,3 Z" />
+                                    <local:ToolIcon xmlns:local="using:FluentCanvas" Kind="Rectangle" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                     <TextBlock x:Name="RectangleToolLabel" Text="矩形" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="EllipseTool" Tag="Ellipse" Style="{StaticResource ToolButtonStyle}" Click="ToolButton_Click" ToolTipService.ToolTip="椭圆" AutomationProperties.Name="椭圆">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <PathIcon Width="20" Height="18" Data="M10,0 A10,9 0 1 1 10,18 A10,9 0 1 1 10,0 Z M10,2 A8,7 0 1 0 10,16 A8,7 0 1 0 10,2 Z" />
+                                    <local:ToolIcon xmlns:local="using:FluentCanvas" Kind="Ellipse" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                     <TextBlock x:Name="EllipseToolLabel" Text="椭圆" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="ArrowTool" Tag="Arrow" Style="{StaticResource ToolButtonStyle}" Click="ToolButton_Click" ToolTipService.ToolTip="箭头" AutomationProperties.Name="箭头">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <FontIcon Glyph="" />
+                                    <local:ToolIcon xmlns:local="using:FluentCanvas" Kind="Arrow" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                     <TextBlock x:Name="ArrowToolLabel" Text="箭头" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="PenTool" Tag="Pen" Style="{StaticResource ToolButtonStyle}" Click="ToolButton_Click" ToolTipService.ToolTip="画笔" AutomationProperties.Name="画笔">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <FontIcon Glyph="" />
+                                    <local:ToolIcon xmlns:local="using:FluentCanvas" Kind="Pen" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                     <TextBlock x:Name="PenToolLabel" Text="画笔" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="MosaicTool" Tag="Mosaic" Style="{StaticResource ToolButtonStyle}" Click="ToolButton_Click" ToolTipService.ToolTip="马赛克" AutomationProperties.Name="马赛克">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <PathIcon Width="20" Height="18" Data="M1,1 L9,1 9,9 1,9 Z M11,1 L19,1 19,9 11,9 Z M1,11 L9,11 9,19 1,19 Z M11,11 L19,11 19,19 11,19 Z" />
+                                    <local:ToolIcon xmlns:local="using:FluentCanvas" Kind="Mosaic" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                     <TextBlock x:Name="MosaicToolLabel" Text="马赛克" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="TextTool" Tag="Text" Style="{StaticResource ToolButtonStyle}" Click="ToolButton_Click" ToolTipService.ToolTip="文字" AutomationProperties.Name="文字">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <FontIcon Glyph="" />
+                                    <local:ToolIcon xmlns:local="using:FluentCanvas" Kind="Text" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                     <TextBlock x:Name="TextToolLabel" Text="文字" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="EmojiTool" Tag="Emoji" Style="{StaticResource ToolButtonStyle}" Click="ToolButton_Click" ToolTipService.ToolTip="贴纸" AutomationProperties.Name="贴纸">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <FontIcon Glyph="" />
+                                    <local:ToolIcon xmlns:local="using:FluentCanvas" Kind="Emoji" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                     <TextBlock x:Name="EmojiToolLabel" Text="贴纸" />
                                 </StackPanel>
                             </ToggleButton>
-                            <ToggleButton x:Name="OcrTool" Tag="Ocr" Style="{StaticResource ToolButtonStyle}" Click="ToolButton_Click" ToolTipService.ToolTip="OCR（预留）" AutomationProperties.Name="OCR">
+                            <ToggleButton x:Name="OcrTool" Tag="Ocr" Style="{StaticResource ToolButtonStyle}" Click="ToolButton_Click" ToolTipService.ToolTip="本地 OCR 文字识别" AutomationProperties.Name="OCR">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <FontIcon Glyph="" />
+                                    <local:ToolIcon xmlns:local="using:FluentCanvas" Kind="Ocr" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                     <TextBlock x:Name="OcrToolLabel" Text="OCR" />
                                 </StackPanel>
                             </ToggleButton>
                             <ToggleButton x:Name="TranslationTool" Tag="Translation" Style="{StaticResource ToolButtonStyle}" Click="ToolButton_Click" ToolTipService.ToolTip="翻译（预留）" AutomationProperties.Name="翻译">
                                 <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <FontIcon Glyph="" />
+                                    <local:ToolIcon xmlns:local="using:FluentCanvas" Kind="Translation" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                                     <TextBlock x:Name="TranslationToolLabel" Text="翻译" />
                                 </StackPanel>
                             </ToggleButton>
@@ -163,7 +163,7 @@
                     </ScrollViewer>
                     <ToggleButton x:Name="SettingsButton" Grid.Row="2" Style="{StaticResource ToolButtonStyle}" Click="SettingsButton_Click" ToolTipService.ToolTip="设置" AutomationProperties.Name="设置">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <FontIcon Glyph="" />
+                            <local:ToolIcon xmlns:local="using:FluentCanvas" Kind="Settings" Foreground="{ThemeResource TextFillColorPrimaryBrush}" />
                             <TextBlock x:Name="SettingsLabel" Text="设置" />
                         </StackPanel>
                     </ToggleButton>

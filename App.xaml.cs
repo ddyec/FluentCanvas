@@ -16,6 +16,14 @@ public partial class App : Application
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         var commandLine = Environment.GetCommandLineArgs();
+        if (commandLine.Length >= 3 && commandLine[1] == "--display-smoke")
+        {
+            var testWindow = new MainWindow();
+            try { await testWindow.RunDisplaySmokeAsync(commandLine[2]); }
+            catch (Exception ex) { File.WriteAllText(commandLine[2], "FAIL\n" + ex); }
+            finally { testWindow.CloseForSmoke(); Exit(); }
+            return;
+        }
         if (commandLine.Length >= 3 && commandLine[1] == "--workspace-smoke")
         {
             // A hidden WinUI window exercises document state on the real UI thread.
