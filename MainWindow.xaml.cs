@@ -464,7 +464,7 @@ public sealed partial class MainWindow : Window
 			text = "按住鼠标自由绘制，松开完成一笔。";
 			break;
 		case EditorTool.Mosaic:
-			text = "拖出矩形区域，以像素块遮盖内容。";
+			text = "按住鼠标沿内容涂抹马赛克；蓝色笔迹预览覆盖范围，松开完成一笔。";
 			break;
 		case EditorTool.Text:
 			text = "点击图片放置文字，直接输入或修改。";
@@ -480,6 +480,7 @@ public sealed partial class MainWindow : Window
 			break;
 		}
 		sizeLabel.Text = text;
+		UpdateEnhancedProperties();
 	}
 
 	private CropState CaptureCropState()
@@ -530,6 +531,7 @@ public sealed partial class MainWindow : Window
 	private void Undo()
 	{
 		if (_workspaceBusy || _modalOpen) return;
+		CancelMosaicStroke();
 		if (_undo.Count != 0)
 		{
 			IEditCommand editCommand = _undo.Pop();
@@ -542,6 +544,7 @@ public sealed partial class MainWindow : Window
 	private void Redo()
 	{
 		if (_workspaceBusy || _modalOpen) return;
+		CancelMosaicStroke();
 		if (_redo.Count != 0)
 		{
 			IEditCommand editCommand = _redo.Pop();
@@ -574,6 +577,13 @@ public sealed partial class MainWindow : Window
 		}
 		Point point = (_lastPoint = (_startPoint = ClampPoint(e.GetCurrentPoint(EditorSurface).Position)));
 		EditorSurface.Focus(FocusState.Pointer);
+		if (_tool == EditorTool.Mosaic)
+		{
+			BeginMosaicStroke(point);
+			if (_mosaicStroke is not null) EditorSurface.CapturePointer(e.Pointer);
+			e.Handled = true;
+			return;
+		}
 		if (_tool == EditorTool.Pan)
 		{
 			_isPanning = true;
@@ -650,7 +660,6 @@ public sealed partial class MainWindow : Window
 				EditorTool.Ellipse => CreateEllipse(), 
 				EditorTool.Arrow => CreateArrowPath(), 
 				EditorTool.Pen => CreatePen(point), 
-				EditorTool.Mosaic => CreateMosaicPreview(), 
 				_ => null, 
 			};
 			if ((object)_previewElement != null)
@@ -664,6 +673,9 @@ public sealed partial class MainWindow : Window
 	private void EditorSurface_PointerMoved(object sender, PointerRoutedEventArgs e)
 	{
 		Point point = ClampPoint(e.GetCurrentPoint(EditorSurface).Position);
+		if (_mosaicStroke is not null) { ExtendMosaicStroke(point); e.Handled = true; return; }
+		if (_isRegionSelecting) point = ConstrainEndpoint(_startPoint, point, true);
+		else if (_isDrawing && _tool is EditorTool.Rectangle or EditorTool.Ellipse) point = ConstrainEndpoint(_startPoint, point, false);
 		if (_isPanning)
 		{
 			Point position = e.GetCurrentPoint(CanvasScroller).Position;
@@ -703,7 +715,6 @@ public sealed partial class MainWindow : Window
 			{
 			case EditorTool.Rectangle:
 			case EditorTool.Ellipse:
-			case EditorTool.Mosaic:
 				UpdateBounds(_previewElement, _startPoint, point);
 				break;
 			case EditorTool.Arrow:
@@ -723,6 +734,15 @@ public sealed partial class MainWindow : Window
 	private async void EditorSurface_PointerReleased(object sender, PointerRoutedEventArgs e)
 	{
 		Point point = ClampPoint(e.GetCurrentPoint(EditorSurface).Position);
+		if (_mosaicStroke is not null)
+		{
+			EditorSurface.ReleasePointerCapture(e.Pointer);
+			e.Handled = true;
+			await FinishMosaicStrokeAsync(point);
+			return;
+		}
+		if (_isRegionSelecting) point = ConstrainEndpoint(_startPoint, point, true);
+		else if (_isDrawing && _tool is EditorTool.Rectangle or EditorTool.Ellipse) point = ConstrainEndpoint(_startPoint, point, false);
 		if (_isPanning)
 		{
 			_isPanning = false;
@@ -770,11 +790,7 @@ public sealed partial class MainWindow : Window
 			if ((object)_previewElement != null)
 			{
 				double num = Math.Abs(point.X - _startPoint.X) + Math.Abs(point.Y - _startPoint.Y);
-				if (_tool == EditorTool.Mosaic)
-				{
-					AnnotationCanvas.Children.Remove(_previewElement);
-				}
-				else if (num < 3.0 && _tool != EditorTool.Pen)
+				if (num < 3.0 && _tool != EditorTool.Pen)
 				{
 					AnnotationCanvas.Children.Remove(_previewElement);
 				}
@@ -786,16 +802,6 @@ public sealed partial class MainWindow : Window
 			}
 			_previewElement = null;
 			e.Handled = true;
-			if (_tool == EditorTool.Mosaic)
-			{
-				Rect? region = _region;
-				if (!region.HasValue)
-				{
-					SetWorkspaceBusy(true);
-					try { await ReplaceMosaicPreviewAsync(_startPoint, point); }
-					finally { SetWorkspaceBusy(false); }
-				}
-			}
 		}
 	}
 
@@ -806,6 +812,7 @@ public sealed partial class MainWindow : Window
 
 	private void CancelPointerOperation(Pointer pointer)
 	{
+		CancelMosaicStroke();
 		if ((object)_dragElement != null && (object)_dragBeforeSnapshot != null)
 		{
 			_dragBeforeSnapshot.Apply(_dragElement);
@@ -828,6 +835,7 @@ public sealed partial class MainWindow : Window
 		{
 			Stroke = CurrentBrush,
 			StrokeThickness = CurrentSize,
+			Opacity = DrawingAlpha, StrokeDashArray = DrawingDash,
 			Fill = (_fillEnabled ? new SolidColorBrush(_fillColor) : new SolidColorBrush(Colors.Transparent)),
 			IsHitTestVisible = false
 		};
@@ -839,6 +847,7 @@ public sealed partial class MainWindow : Window
 		{
 			Stroke = CurrentBrush,
 			StrokeThickness = CurrentSize,
+			Opacity = DrawingAlpha, StrokeDashArray = DrawingDash,
 			Fill = (_fillEnabled ? new SolidColorBrush(_fillColor) : new SolidColorBrush(Colors.Transparent)),
 			IsHitTestVisible = false
 		};
@@ -850,6 +859,7 @@ public sealed partial class MainWindow : Window
 		{
 			Stroke = CurrentBrush,
 			StrokeThickness = CurrentSize,
+			Opacity = DrawingAlpha, StrokeDashArray = DrawingDash,
 			StrokeLineJoin = PenLineJoin.Round,
 			StrokeStartLineCap = PenLineCap.Round,
 			StrokeEndLineCap = PenLineCap.Round,
@@ -858,23 +868,12 @@ public sealed partial class MainWindow : Window
 		};
 	}
 
-	private Rectangle CreateMosaicPreview()
-	{
-		return new Rectangle
-		{
-			Stroke = new SolidColorBrush(Colors.White),
-			StrokeThickness = Math.Max(2.0, CurrentSize / 2.0),
-			Fill = new SolidColorBrush(Color.FromArgb(32, 0, 120, 212)),
-			IsHitTestVisible = false,
-			StrokeDashArray = { 4.0, 3.0 }
-		};
-	}
 
 	private Microsoft.UI.Xaml.Shapes.Path CreateArrowPath()
 	{
 		_arrowLines.Clear();
 		GeometryGroup geometryGroup = new GeometryGroup();
-		for (int i = 0; i < 3; i++)
+		for (int i = 0; i < (DoubleArrow.IsChecked == true ? 5 : 3); i++)
 		{
 			LineGeometry item = new LineGeometry();
 			_arrowLines.Add(item);
@@ -885,6 +884,7 @@ public sealed partial class MainWindow : Window
 			Data = geometryGroup,
 			Stroke = CurrentBrush,
 			StrokeThickness = CurrentSize,
+			Opacity = DrawingAlpha, StrokeDashArray = DrawingDash,
 			StrokeLineJoin = PenLineJoin.Round,
 			StrokeStartLineCap = PenLineCap.Round,
 			StrokeEndLineCap = PenLineCap.Round,
@@ -894,7 +894,7 @@ public sealed partial class MainWindow : Window
 
 	private void UpdateArrow(UIElement element, Point end)
 	{
-		if (_arrowLines.Count == 3)
+		if (_arrowLines.Count >= 3)
 		{
 			double num = Math.Min(_startPoint.X, end.X);
 			double num2 = Math.Min(_startPoint.Y, end.Y);
@@ -907,11 +907,17 @@ public sealed partial class MainWindow : Window
 			_arrowLines[0].StartPoint = new Point(num3, num4);
 			_arrowLines[0].EndPoint = new Point(num5, num6);
 			double num7 = Math.Atan2(num6 - num4, num5 - num3);
-			double num8 = Math.Max(14.0, CurrentSize * 3.2);
+			double num8 = Math.Clamp(ValidValue(ArrowHeadSize, 20), 8, 100);
 			_arrowLines[1].StartPoint = new Point(num5, num6);
 			_arrowLines[1].EndPoint = new Point(num5 - num8 * Math.Cos(num7 - Math.PI / 6.0), num6 - num8 * Math.Sin(num7 - Math.PI / 6.0));
 			_arrowLines[2].StartPoint = new Point(num5, num6);
 			_arrowLines[2].EndPoint = new Point(num5 - num8 * Math.Cos(num7 + Math.PI / 6.0), num6 - num8 * Math.Sin(num7 + Math.PI / 6.0));
+			if (_arrowLines.Count == 5)
+			{
+				_arrowLines[3].StartPoint = _arrowLines[4].StartPoint = new Point(num3, num4);
+				_arrowLines[3].EndPoint = new Point(num3 + num8 * Math.Cos(num7 - Math.PI / 6), num4 + num8 * Math.Sin(num7 - Math.PI / 6));
+				_arrowLines[4].EndPoint = new Point(num3 + num8 * Math.Cos(num7 + Math.PI / 6), num4 + num8 * Math.Sin(num7 + Math.PI / 6));
+			}
 		}
 	}
 
@@ -931,7 +937,11 @@ public sealed partial class MainWindow : Window
 		TextBox editor = new TextBox
 		{
 			Text = "输入文字",
-			FontSize = Math.Max(14.0, CurrentSize * 2.4),
+			FontSize = Math.Clamp(ValidValue(TextFontSize, 28), 10, 160),
+			FontFamily = new FontFamily(((ComboBoxItem)TextFontPicker.SelectedItem).Content.ToString()!),
+			FontWeight = TextBold.IsChecked == true ? Microsoft.UI.Text.FontWeights.Bold : Microsoft.UI.Text.FontWeights.Normal,
+			FontStyle = TextItalic.IsChecked == true ? Windows.UI.Text.FontStyle.Italic : Windows.UI.Text.FontStyle.Normal,
+			TextAlignment = TextAlignPicker.SelectedIndex switch { 1 => TextAlignment.Center, 2 => TextAlignment.Right, _ => TextAlignment.Left },
 			Foreground = CurrentBrush,
 			Background = new SolidColorBrush(Color.FromArgb(150, byte.MaxValue, byte.MaxValue, byte.MaxValue)),
 			BorderBrush = CurrentBrush,
@@ -982,10 +992,11 @@ public sealed partial class MainWindow : Window
 	private void AddEmoji(Point point)
 	{
 		string text = (EmojiPicker.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "\ud83d\ude0a";
+		if (!string.IsNullOrWhiteSpace(CustomSticker.Text)) text = CustomSticker.Text;
 		TextBlock textBlock = new TextBlock
 		{
 			Text = text,
-			FontSize = Math.Max(24.0, CurrentSize * 4.0),
+			FontSize = Math.Clamp(ValidValue(StickerSize, 48), 16, 240),
 			IsHitTestVisible = false
 		};
 		Canvas.SetLeft(textBlock, point.X);
@@ -995,84 +1006,6 @@ public sealed partial class MainWindow : Window
 		SelectElements(new[] { textBlock });
 	}
 
-	private async Task ReplaceMosaicPreviewAsync(Point start, Point end)
-	{
-		Rect rect = NormalizeRect(start, end);
-		if (rect.Width < 4.0 || rect.Height < 4.0)
-		{
-			return;
-		}
-		try
-		{
-			byte[] array = await RenderPixelsAsync();
-			int left = (int)rect.X;
-			int top = (int)rect.Y;
-			int width = (int)rect.Width;
-			int height = (int)rect.Height;
-			int num = (int)_imageWidth;
-			byte[] array2 = new byte[width * height * 4];
-			int num2 = Math.Max(6, (int)Math.Round(CurrentSize * 2.0));
-			for (int i = 0; i < height; i += num2)
-			{
-				for (int j = 0; j < width; j += num2)
-				{
-					int num3 = Math.Min(num2, width - j);
-					int num4 = Math.Min(num2, height - i);
-					long num5 = 0L;
-					long num6 = 0L;
-					long num7 = 0L;
-					long num8 = 0L;
-					long num9 = 0L;
-					for (int k = 0; k < num4; k++)
-					{
-						for (int l = 0; l < num3; l++)
-						{
-							int num10 = ((top + i + k) * num + left + j + l) * 4;
-							num5 += array[num10];
-							num6 += array[num10 + 1];
-							num7 += array[num10 + 2];
-							num8 += array[num10 + 3];
-							num9++;
-						}
-					}
-					for (int m = 0; m < num4; m++)
-					{
-						for (int n = 0; n < num3; n++)
-						{
-							int num11 = ((i + m) * width + j + n) * 4;
-							array2[num11] = (byte)(num5 / num9);
-							array2[num11 + 1] = (byte)(num6 / num9);
-							array2[num11 + 2] = (byte)(num7 / num9);
-							array2[num11 + 3] = (byte)(num8 / num9);
-						}
-					}
-				}
-			}
-			WriteableBitmap bitmap = new WriteableBitmap(width, height);
-			using (Stream stream = bitmap.PixelBuffer.AsStream())
-			{
-				await stream.WriteAsync(array2);
-			}
-			bitmap.Invalidate();
-			Image image = new Image
-			{
-				Source = bitmap,
-				Width = width,
-				Height = height,
-				Stretch = Stretch.Fill,
-				IsHitTestVisible = false
-			};
-			Canvas.SetLeft(image, left);
-			Canvas.SetTop(image, top);
-			AnnotationCanvas.Children.Add(image);
-			Commit(new AddElementsCommand(this, new[] { image }));
-			SelectElements(new[] { image });
-		}
-		catch (Exception ex)
-		{
-			ShowMessage("无法生成马赛克", ex.Message, InfoBarSeverity.Error);
-		}
-	}
 
 	private UIElement? HitTestElement(Point point)
 	{
@@ -1337,6 +1270,7 @@ public sealed partial class MainWindow : Window
 		}
 		if (e.Key == VirtualKey.Escape)
 		{
+			CancelMosaicStroke(); EditorSurface.ReleasePointerCaptures();
 			ClearSelection();
 			ClearRegionSelection();
 			e.Handled = true;
@@ -1978,6 +1912,7 @@ public sealed partial class MainWindow : Window
 			throw new InvalidDataException("图片尺寸无效。");
 		}
         SourceImage.Source = loadedBitmap;
+        SelectionOverlayCanvas.Visibility = Visibility.Visible;
 		EditorSurface.Width = _imageWidth;
 		EditorSurface.Height = _imageHeight;
 		AnnotationCanvas.Width = _imageWidth;
@@ -2035,6 +1970,7 @@ public sealed partial class MainWindow : Window
 
 	private void ActivateTool(EditorTool parsed)
 	{
+		CancelMosaicStroke();
 		MoveFocusToStableSurface();
         OcrTextOverlayCanvas.Visibility = parsed == EditorTool.Ocr && _ocrLines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         OcrTextOverlayCanvas.IsHitTestVisible = parsed == EditorTool.Ocr && _ocrLines.Count > 0;
@@ -2256,6 +2192,7 @@ public sealed partial class MainWindow : Window
 
 	private async Task<byte[]> RenderPixelsAsync()
 	{
+		var renderedDocument = _activeDocument;
 		Visibility old = SelectionOverlayCanvas.Visibility;
 		Visibility oldOcr = OcrTextOverlayCanvas.Visibility;
 		SelectionOverlayCanvas.Visibility = Visibility.Collapsed;
@@ -2279,8 +2216,11 @@ public sealed partial class MainWindow : Window
 		}
 		finally
 		{
-			SelectionOverlayCanvas.Visibility = old;
-			OcrTextOverlayCanvas.Visibility = oldOcr;
+			if (ReferenceEquals(renderedDocument, _activeDocument))
+			{
+				SelectionOverlayCanvas.Visibility = old;
+				OcrTextOverlayCanvas.Visibility = oldOcr;
+			}
 		}
 	}
 
@@ -2507,7 +2447,7 @@ public sealed partial class MainWindow : Window
 		{
 			XamlRoot = base.Content.XamlRoot,
 			Title = "Fluent Canvas",
-			Content = "WorkbenchMultiImage-DpiFix-20260930\n独立的 WinUI 3 本地图像编辑器。支持多图片标签、多窗口与拼接；Per-Monitor V2 DPI 感知与统一 Fluent 矢量图标。图片与 OCR 在本地处理，不上传。",
+			Content = "WorkbenchToolWorkflow-20261009\n本地马赛克画笔、对象复制与叠放、精确比例裁剪、文字和线条样式、多图片与拼接。保留 Per-Monitor V2 DPI 感知。图片与 OCR 在本地处理，不上传。",
 			CloseButtonText = "关闭"
 		}.ShowAsync(); }
 		finally { _modalOpen = false; }

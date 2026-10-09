@@ -79,6 +79,7 @@ public sealed partial class MainWindow
             throw new InvalidOperationException("折叠侧栏时图标尺寸或栏宽发生异常。");
         ToolRailToggle_Click(ToolRailToggle, new RoutedEventArgs());
         lines.Add("PASS sidebar collapse retains 20x20 vector icon size");
+        await RunToolRenderCheckAsync(reportPath, lines);
         File.WriteAllText(reportPath, string.Join(Environment.NewLine, lines));
     }
 }

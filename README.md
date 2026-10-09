@@ -29,6 +29,10 @@ OCR model weights are deliberately not included in this repository. The app buil
 
 ## Verification
 
+2026-10-09 tool workflow: freehand mosaic brush (round/square footprint, independent diameter and pixel-block size, one-stroke undo), annotation duplication/z-order/centering, precise/aspect-ratio region selection, line opacity/dashes/double-headed arrows, font styling and custom stickers. Mosaic works from a frozen merged BGRA snapshot and produces a masked annotation patch; it never changes the source file. The blue guide lives in the non-exported overlay. Mosaic processing is limited to 40 million pixels.
+
+Workspace smoke includes pixel-mask edge/single-click/fast-stroke checks, source immutability, style and arrangement undo/redo. Display smoke additionally exercises the actual WinUI RenderTargetBitmap -> mosaic -> undo/redo -> rendered-pixels chain and renders five tool-property panels at native DPI. Mouse feel on the visible desktop still requires manual acceptance; diagnostics are not Computer Use.
+
 The executable explicitly embeds `app.manifest` with Per-Monitor V2 DPI awareness (matching the WinUI Gallery declaration). `FluentCanvas.exe --display-smoke <absolute-report-path>` runs an offscreen, nonactivated native window, reports real window DPI / XAML rasterization scale, validates all sidebar icons, and renders light/dark snapshots. The diagnostic temporarily supplies an opaque background only for its snapshots because RenderTargetBitmap excludes the Mica system backplate. No system display settings are changed.
 
 On the local 150% display, the pre-fix process reported DPI Unaware / 96 DPI / XAML scale 1; the corrected build reports Per-Monitor V2 / 144 DPI / scale 1.5. All sidebar icons use Microsoft Fluent System Icons Regular 20 vector artboards (30 physical pixels at 150%), rather than mixed font glyphs and hand-built paths. See THIRD-PARTY-NOTICES.txt.

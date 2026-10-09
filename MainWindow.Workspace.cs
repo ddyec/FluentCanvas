@@ -75,6 +75,7 @@ public sealed partial class MainWindow
     private void SaveActiveDocument()
     {
         if (_activeDocument is null) return;
+        CancelMosaicStroke();
         // A document snapshot must never contain an uncommitted pointer preview.
         if (_isDrawing || _isMoving || _isResizing)
         {
@@ -107,6 +108,7 @@ public sealed partial class MainWindow
         _isDrawing = _isMoving = _isResizing = _isPanning = _isRegionSelecting = false;
         _previewElement = _dragElement = null;
         _activeDocument = document;
+        SelectionOverlayCanvas.Visibility = Visibility.Visible;
         _documentName = document.Name;
         ClearOcrOverlay();
         ResetInteractionState();

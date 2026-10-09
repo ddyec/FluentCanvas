@@ -210,7 +210,7 @@
                         <TextBlock x:Name="ToolTitle" Text="抓手" Style="{ThemeResource SubtitleTextBlockStyle}" />
                         <TextBlock x:Name="ToolHint" Text="拖动画布浏览图片。" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <StackPanel x:Name="ColorSection" Spacing="8" Visibility="Collapsed">
-                            <TextBlock Text="描边颜色" />
+                            <TextBlock x:Name="StrokeColorLabel" Text="描边颜色" />
                             <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" AutomationProperties.Name="描边颜色">
                                 <Grid ColumnDefinitions="Auto,*,Auto">
                                     <Border x:Name="ColorSwatch" Width="20" Height="20" CornerRadius="4" Background="#FFFF3B30" />
@@ -264,6 +264,74 @@
                             <Button x:Name="CropRegionButton" Content="裁剪到区域" Click="CropRegion_Click" />
                         </StackPanel>
                         <InfoBar x:Name="OcrInfoBar" IsOpen="False" IsClosable="False" Severity="Informational" Title="OCR / 翻译" Message="已预留扩展入口；当前版本不会上传或识别图片。" />
+                        <StackPanel x:Name="ObjectActions" Spacing="8" Visibility="Collapsed">
+                            <TextBlock Text="对象操作" FontWeight="SemiBold" />
+                            <TextBlock x:Name="ObjectSelectionInfo" Text="请选择一个标注对象" TextWrapping="Wrap" />
+                            <Button Content="复制对象" Tag="Duplicate" Click="ObjectAction_Click" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Button Content="置于顶层" Tag="Front" Click="ObjectAction_Click" />
+                                <Button Grid.Column="1" Content="置于底层" Tag="Back" Click="ObjectAction_Click" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <Button Content="水平居中" Tag="CenterX" Click="ObjectAction_Click" />
+                                <Button Grid.Column="1" Content="垂直居中" Tag="CenterY" Click="ObjectAction_Click" />
+                            </Grid>
+                            <Button Content="删除对象" Tag="Delete" Click="ObjectAction_Click" />
+                        </StackPanel>
+                        <StackPanel x:Name="DrawingOptions" Spacing="8" Visibility="Collapsed">
+                            <NumberBox x:Name="DrawingOpacity" Header="不透明度（%）" Minimum="10" Maximum="100" Value="100" SpinButtonPlacementMode="Inline" />
+                            <ComboBox x:Name="DashPicker" Header="线条样式" SelectedIndex="0">
+                                <ComboBoxItem Content="实线" /><ComboBoxItem Content="虚线" /><ComboBoxItem Content="点线" />
+                            </ComboBox>
+                            <CheckBox x:Name="ConstrainShape" Content="矩形 / 椭圆保持 1:1 比例" />
+                            <StackPanel x:Name="ArrowOptions" Spacing="8" Visibility="Collapsed">
+                                <NumberBox x:Name="ArrowHeadSize" Header="箭头长度（像素）" Minimum="8" Maximum="100" Value="20" />
+                                <CheckBox x:Name="DoubleArrow" Content="双向箭头" />
+                            </StackPanel>
+                            <Button Content="应用线条样式到选中对象" Click="ApplyDrawingStyle_Click" />
+                        </StackPanel>
+                        <StackPanel x:Name="MosaicOptions" Spacing="8" Visibility="Collapsed">
+                            <TextBlock Text="马赛克画笔" FontWeight="SemiBold" />
+                            <Slider x:Name="MosaicDiameter" Header="笔刷直径（像素）" Minimum="4" Maximum="256" Value="48" StepFrequency="2" />
+                            <NumberBox x:Name="MosaicBlockSize" Header="像素块大小" Minimum="2" Maximum="64" Value="12" SpinButtonPlacementMode="Inline" />
+                            <ComboBox x:Name="MosaicShape" Header="笔刷形状" SelectedIndex="0">
+                                <ComboBoxItem Content="圆形" /><ComboBoxItem Content="方形" />
+                            </ComboBox>
+                            <TextBlock Text="按住鼠标沿内容涂抹；松开后生成马赛克。一笔可单独撤销，Esc 取消当前笔迹。" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel x:Name="TextOptions" Spacing="8" Visibility="Collapsed">
+                            <NumberBox x:Name="TextFontSize" Header="字号（像素）" Minimum="10" Maximum="160" Value="28" SpinButtonPlacementMode="Inline" />
+                            <ComboBox x:Name="TextFontPicker" Header="字体" SelectedIndex="0">
+                                <ComboBoxItem Content="Segoe UI" /><ComboBoxItem Content="Microsoft YaHei" /><ComboBoxItem Content="Consolas" />
+                            </ComboBox>
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <CheckBox x:Name="TextBold" Content="粗体" /><CheckBox x:Name="TextItalic" Content="斜体" />
+                            </StackPanel>
+                            <ComboBox x:Name="TextAlignPicker" Header="对齐" SelectedIndex="0">
+                                <ComboBoxItem Content="左对齐" /><ComboBoxItem Content="居中" /><ComboBoxItem Content="右对齐" />
+                            </ComboBox>
+                            <Button Content="应用到选中文字对象" Click="ApplyTextStyle_Click" />
+                        </StackPanel>
+                        <StackPanel x:Name="StickerOptions" Spacing="8" Visibility="Collapsed">
+                            <TextBox x:Name="CustomSticker" Header="自定义贴纸 / 符号" PlaceholderText="留空使用上方贴纸" MaxLength="32" />
+                            <NumberBox x:Name="StickerSize" Header="贴纸大小（像素）" Minimum="16" Maximum="240" Value="48" />
+                        </StackPanel>
+                        <StackPanel x:Name="PrecisionRegionOptions" Spacing="8" Visibility="Collapsed">
+                            <ComboBox x:Name="RegionRatio" Header="框选 / 裁剪比例" SelectedIndex="0">
+                                <ComboBoxItem Content="自由" /><ComboBoxItem Content="1:1" /><ComboBoxItem Content="4:3" /><ComboBoxItem Content="3:4" /><ComboBoxItem Content="16:9" /><ComboBoxItem Content="9:16" />
+                            </ComboBox>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <NumberBox x:Name="RegionX" Header="X" Minimum="0" Value="0" />
+                                <NumberBox x:Name="RegionY" Grid.Column="1" Header="Y" Minimum="0" Value="0" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                <NumberBox x:Name="RegionWidth" Header="宽" Minimum="1" Value="100" />
+                                <NumberBox x:Name="RegionHeight" Grid.Column="1" Header="高" Minimum="1" Value="100" />
+                            </Grid>
+                            <Button Content="应用精确选区" Click="ApplyPreciseRegion_Click" />
+                            <Button Content="选择整张图片" Click="SelectWholeRegion_Click" />
+                            <Button Content="识别选区文字" Click="RecognizeRegion_Click" />
+                        </StackPanel>
                         <StackPanel x:Name="OcrSection" Spacing="10" Visibility="Collapsed" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
                             <TextBlock Text="本地 OCR" FontSize="18" FontWeight="SemiBold" />
                             <TextBlock Text="PP-OCRv5 mobile 中英混合模型，仅在点击时运行；支持整图或当前框选区域。" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
